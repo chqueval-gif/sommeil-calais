@@ -35,8 +35,14 @@ ul.list button{min-height:34px;padding:4px 9px;flex:none}
 textarea,input[type=text]{width:100%;font:14px inherit;font-family:inherit;padding:8px;border:1.5px solid var(--ink);border-radius:6px}
 textarea{height:110px;font-family:ui-monospace,Menlo,monospace;font-size:11px}
 p.s{margin:6px 0;font-size:13px;color:#5C6166}
+#wrap{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#ibar{display:flex;gap:6px;padding:6px 10px;overflow-x:auto;background:var(--panel);border-top:1px solid var(--rule)}
+#ibar[hidden]{display:none}
+#ibar button{flex:none;min-height:40px;padding:6px 11px;white-space:nowrap}
+#ibar .sw{width:40px;padding:0;background:var(--c);border-color:var(--c)}
+#ibar .sw.on{background:var(--c);border-color:var(--ink);box-shadow:inset 0 0 0 3px #fff}
 </style></head><body><div id="app">
-<div id="top"><span class="dot" id="dot"></span><div id="status"><b>GPS arrêté</b>Appuie sur GPS pour démarrer</div><button id="bfollow">Suivre</button></div>
+<div id="top"><span class="dot" id="dot"></span><div id="status"><b>GPS arrêté</b>Appuie sur GPS pour démarrer</div><button id="bDraw">Dessin</button><button id="bfollow">Suivre</button></div>
 <div id="wrap">
 <svg id="map" xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 103.15 193.04"><defs><clipPath id="fr"><rect x="0" y="0" width="99.15" height="189.04"/></clipPath></defs>
 <g clip-path="url(#fr)">
@@ -118,7 +124,7 @@ p.s{margin:6px 0;font-size:13px;color:#5C6166}
 <path d="M72.00 189.04 L75.96 0" stroke="#1C8CC8" stroke-width="0.16" fill="none"/>
 </g>
 <rect x="0" y="0" width="99.15" height="189.04" fill="none" stroke="#111111" stroke-width="0.3"/>
-<g id="survey"></g><g id="draft"></g>
+<g id="ink"></g><g id="survey"></g><g id="draft"></g>
 <g id="me" style="display:none"><circle id="acc" r="5" fill="#1667D9" fill-opacity=".13" stroke="#1667D9" stroke-opacity=".5" stroke-width=".15"/><circle id="pos" r="1" fill="#1667D9" stroke="#fff" stroke-width=".3"/></g>
 </svg>
 <div id="hint"></div>
@@ -136,6 +142,7 @@ p.s{margin:6px 0;font-size:13px;color:#5C6166}
  <div class="row"><button id="eClear">Tout effacer</button></div>
  <p class="s" id="calS"></p></div>
 </div>
+<div id="ibar" hidden><button class="sw on" data-c="#111111" style="--c:#111111" aria-label="Noir"></button><button class="sw" data-c="#A8540F" style="--c:#A8540F" aria-label="Marron"></button><button class="sw" data-c="#1E8E4E" style="--c:#1E8E4E" aria-label="Vert"></button><button class="sw" data-c="#1C6FD0" style="--c:#1C6FD0" aria-label="Bleu"></button><button class="sw" data-c="#B23A8E" style="--c:#B23A8E" aria-label="Violet"></button><button id="iW">Trait fin</button><button id="iEr">Gomme</button><button id="iUndo" disabled>Annuler</button><button id="iFinger">Au doigt</button></div>
 <div id="bar"><button id="bGps">GPS</button><button class="pri" id="bAdd">+ Relevé</button><button id="bEnd" disabled>Terminer</button><button id="bList">Liste</button><button id="bExp">Export</button></div>
 </div>
 <script>
@@ -202,15 +209,49 @@ $("bGps").onclick=function(){gps(watch===null);};
 $("bfollow").onclick=function(){follow=!follow;this.classList.toggle("on",follow);if(follow&&fix()){var f=fix();vb.w=Math.min(vb.w,60);vb.h=vb.w*(svg.clientHeight/svg.clientWidth);vb.x=f.x-vb.w/2;vb.y=(H-f.y)-vb.h/2;setVB();}};
 // ---------- pan / zoom / tap ----------
 var ptr={},moved=false,pinch=null;
-svg.addEventListener("pointerdown",function(e){svg.setPointerCapture(e.pointerId);ptr[e.pointerId]={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};moved=Object.keys(ptr).length>1;pinch=null;});
-svg.addEventListener("pointermove",function(e){var p=ptr[e.pointerId];if(!p)return;var ids=Object.keys(ptr),k=scale();
+svg.addEventListener("pointerdown",function(e){if(inkDown(e))return;svg.setPointerCapture(e.pointerId);ptr[e.pointerId]={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};moved=Object.keys(ptr).length>1;pinch=null;});
+svg.addEventListener("pointermove",function(e){if(ink&&e.pointerId===ink.id){inkMove(e);return;}var p=ptr[e.pointerId];if(!p)return;var ids=Object.keys(ptr),k=scale();
  if(ids.length===1){var dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.hypot(e.clientX-p.sx,e.clientY-p.sy)>8)moved=true;if(moved){vb.x-=dx*k;vb.y-=dy*k;if(follow){follow=false;$("bfollow").classList.remove("on");}setVB();}p.x=e.clientX;p.y=e.clientY;}
  else if(ids.length===2){p.x=e.clientX;p.y=e.clientY;var a=ptr[ids[0]],b=ptr[ids[1]],d=Math.hypot(a.x-b.x,a.y-b.y),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
   if(pinch){var c=toMap(cx,cy),f=Math.min(Math.max(pinch.d/d,0.5),2),nw=Math.min(Math.max(vb.w*f,8),W*3);f=nw/vb.w;var sx=c.x,sy=H-c.y;vb.x=sx-(sx-vb.x)*f;vb.y=sy-(sy-vb.y)*f;vb.w*=f;vb.h*=f;
    vb.x-=(cx-pinch.cx)*scale();vb.y-=(cy-pinch.cy)*scale();setVB();}
   pinch={d:d,cx:cx,cy:cy};}});
-function up(e){var p=ptr[e.pointerId];delete ptr[e.pointerId];pinch=null;if(p&&!moved&&e.type==="pointerup")tap(toMap(e.clientX,e.clientY));}
+function up(e){if(ink&&e.pointerId===ink.id){inkUp();return;}var p=ptr[e.pointerId];delete ptr[e.pointerId];pinch=null;if(p&&!moved&&e.type==="pointerup")tap(toMap(e.clientX,e.clientY));}
 svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);
+// ---------- dessin (stylet) ----------
+if(!st.ink)st.ink=[];
+var draw=false,ink=null,tool={c:"#111111",w:2.5,er:false,finger:false};
+function inkEl(s){var a=s.pts.length>1?s.pts:[s.pts[0],[s.pts[0][0]+0.01,s.pts[0][1]]];
+ return el("polyline",{points:a.map(function(p){return p[0].toFixed(2)+","+(H-p[1]).toFixed(2);}).join(" "),fill:"none",stroke:s.c,"stroke-width":s.w,"stroke-linecap":"round","stroke-linejoin":"round"},$("ink"));}
+function renderInk(){$("ink").textContent="";st.ink.forEach(inkEl);$("iUndo").disabled=!st.ink.length;}
+function dSeg(p,a,b){var vx=b[0]-a[0],vy=b[1]-a[1],l=vx*vx+vy*vy,t=l?Math.max(0,Math.min(1,((p.x-a[0])*vx+(p.y-a[1])*vy)/l)):0;return Math.hypot(p.x-a[0]-t*vx,p.y-a[1]-t*vy);}
+function erase(p,rad){var n=st.ink.length;st.ink=st.ink.filter(function(s){for(var i=0;i<s.pts.length;i++){if(dSeg(p,s.pts[Math.max(i-1,0)],s.pts[i])<=rad+s.w/2)return false;}return true;});
+ if(st.ink.length!==n){save();renderInk();}}
+function inkDown(e){if(!draw||mode)return false;var t=e.pointerType;
+ if(ink){if(ink.type==="touch"&&t==="touch"){ptr[ink.id]={x:ink.cx,y:ink.cy,sx:ink.cx,sy:ink.cy};if(ink.el)ink.el.remove();ink=null;return false;}return true;}
+ if(!(t==="pen"||t==="mouse"||(t==="touch"&&tool.finger&&!Object.keys(ptr).length)))return false;
+ if(t==="pen"){ptr={};pinch=null;}
+ try{svg.setPointerCapture(e.pointerId);}catch(x){}
+ e.preventDefault();var p=toMap(e.clientX,e.clientY),k=scale();
+ ink={id:e.pointerId,type:t,cx:e.clientX,cy:e.clientY,k:k};
+ if(tool.er)erase(p,12*k);
+ else{ink.s={c:tool.c,w:+(tool.w*k).toFixed(3),pts:[[+p.x.toFixed(2),+p.y.toFixed(2)]],t:new Date().toISOString()};ink.el=inkEl(ink.s);}
+ return true;}
+function inkMove(e){e.preventDefault();var ev=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!ev.length)ev=[e];var ch=false;
+ ev.forEach(function(q){var p=toMap(q.clientX,q.clientY);ink.cx=q.clientX;ink.cy=q.clientY;
+  if(tool.er){erase(p,12*ink.k);return;}
+  var l=ink.s.pts[ink.s.pts.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])>=0.7*ink.k){ink.s.pts.push([+p.x.toFixed(2),+p.y.toFixed(2)]);ch=true;}});
+ if(ch)ink.el.setAttribute("points",ink.s.pts.map(function(p){return p[0].toFixed(2)+","+(H-p[1]).toFixed(2);}).join(" "));}
+function inkUp(){if(ink.s){st.ink.push(ink.s);save();$("iUndo").disabled=false;}ink=null;}
+function refit(){vb.h=vb.w*(svg.clientHeight/svg.clientWidth);setVB();}
+$("bDraw").onclick=function(){draw=!draw;this.classList.toggle("on",draw);$("ibar").hidden=!draw;refit();
+ if(draw){var m="Dessin : trace au stylet, déplace et zoome avec les doigts. Sans stylet, active « Au doigt ».";hint(m);setTimeout(function(){if($("hint").textContent===m)hint("");},5000);}else if(!mode&&!cur)hint("");};
+$("ibar").onclick=function(e){var b=e.target.closest("button");if(!b)return;
+ if(b.dataset.c){tool.c=b.dataset.c;tool.er=false;$("iEr").classList.remove("on");this.querySelectorAll(".sw").forEach(function(x){x.classList.toggle("on",x===b);});}
+ else if(b.id==="iW"){tool.w=tool.w<4?6:2.5;b.textContent=tool.w<4?"Trait fin":"Trait épais";}
+ else if(b.id==="iEr"){tool.er=!tool.er;b.classList.toggle("on",tool.er);}
+ else if(b.id==="iUndo"){st.ink.pop();save();renderInk();}
+ else if(b.id==="iFinger"){tool.finger=!tool.finger;b.classList.toggle("on",tool.finger);}};
 // ---------- capture ----------
 var cur=null,mode=null,pend=null; // mode: null | "tap" | "cal"
 function hint(t){var h=$("hint");h.textContent=t||"";h.style.display=t?"block":"none";}
@@ -247,8 +288,8 @@ $("list").onclick=function(e){var b=e.target.closest("button");if(!b)return;
 // ---------- export ----------
 function geojson(){return {type:"FeatureCollection",name:"releve-allee-daniel",crs_note:"WGS84 lon/lat ; x,y = metres carte (origine "+LON0+","+LAT0+")",exported:new Date().toISOString(),gps_offset_m:st.cal,
  features:st.feats.map(function(f){var t=TB[f.type],c=f.pts.map(m2ll),g=t.g==="p"?{type:"Point",coordinates:c[0]}:t.g==="l"?{type:"LineString",coordinates:c}:{type:"Polygon",coordinates:[c.concat([c[0]])]};
-  return {type:"Feature",geometry:g,properties:{id:f.n,type:f.type,note:f.note||"",time:f.t,xy:f.pts.map(function(p){return [+p.x.toFixed(2),+p.y.toFixed(2)];}),src:f.pts.map(function(p){return p.src;}),acc:f.pts.map(function(p){return p.acc||null;})}};})};}
-$("bExp").onclick=function(){$("expT").value=JSON.stringify(geojson());$("expN").textContent=st.feats.length+" relevé(s). Envoie ce GeoJSON à Claude pour mettre la carte à jour.";
+  return {type:"Feature",geometry:g,properties:{id:f.n,type:f.type,note:f.note||"",time:f.t,xy:f.pts.map(function(p){return [+p.x.toFixed(2),+p.y.toFixed(2)];}),src:f.pts.map(function(p){return p.src;}),acc:f.pts.map(function(p){return p.acc||null;})}};}).concat(st.ink.map(function(s,i){return {type:"Feature",geometry:{type:"LineString",coordinates:(s.pts.length>1?s.pts:[s.pts[0],s.pts[0]]).map(function(p){return m2ll({x:p[0],y:p[1]});})},properties:{id:"D"+(i+1),type:"dessin",color:s.c,width_m:s.w,time:s.t,xy:s.pts}};}))};}
+$("bExp").onclick=function(){$("expT").value=JSON.stringify(geojson());$("expN").textContent=st.feats.length+" relevé(s), "+st.ink.length+" trait(s) de dessin. Envoie ce GeoJSON à Claude pour mettre la carte à jour.";
  $("calS").textContent=(st.cal.dx||st.cal.dy)?"Recalage actif : "+st.cal.dx.toFixed(1)+" m est, "+st.cal.dy.toFixed(1)+" m nord.":"Recaler : place-toi sur un repère sûr (angle de la piscine, coin de terrasse), puis touche ce repère sur la carte.";show("sExp");};
 $("eCopy").onclick=function(){var b=this,t=$("expT");t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).catch(function(){document.execCommand("copy");}).then(function(){b.textContent="Copié";setTimeout(function(){b.textContent="Copier";},1500);});};
 function file(){return new File([$("expT").value],"releve-allee-daniel.geojson",{type:"application/geo+json"});}
@@ -256,10 +297,10 @@ $("eShare").onclick=function(){var f=file();if(navigator.canShare&&navigator.can
 $("eDl").onclick=function(){var a=document.createElement("a");a.href=URL.createObjectURL(file());a.download="releve-allee-daniel.geojson";document.body.appendChild(a);a.click();a.remove();};
 $("eCal").onclick=function(){mode="cal";show(null);hint("Touche sur la carte l'endroit exact où tu te trouves.");};
 $("eCal0").onclick=function(){st.cal={dx:0,dy:0};save();drawMe();status();$("bExp").onclick();};
-$("eClear").onclick=function(){if(this.textContent!=="Confirmer l'effacement"){this.textContent="Confirmer l'effacement";return;}this.textContent="Tout effacer";st.feats=[];save();render();$("bExp").onclick();};
+$("eClear").onclick=function(){if(this.textContent!=="Confirmer l'effacement"){this.textContent="Confirmer l'effacement";return;}this.textContent="Tout effacer";st.feats=[];st.ink=[];save();render();renderInk();$("bExp").onclick();};
 // ---------- init ----------
 function fit(){var r=svg.clientWidth/svg.clientHeight;vb.h=H+4;vb.w=vb.h*r;if(vb.w<W+4){vb.w=W+4;vb.h=vb.w/r;}vb.x=W/2-vb.w/2;vb.y=H/2-vb.h/2;setVB();}
 window.addEventListener("resize",function(){vb.h=vb.w*(svg.clientHeight/svg.clientWidth);setVB();});
-fit();upd();window.__st=st;
+fit();upd();renderInk();window.__st=st;
 })();
 </script></body></html>
