@@ -1261,3 +1261,25 @@ h3 {
     transform: none;
   }
 }
+
+/* ---------- Questionnaire avant la consultation ---------- */
+.preconsult {
+  margin-top: 2.5rem;
+  padding: 1.5rem 1.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 2rem;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--blanc-casse);
+  border: 1px solid var(--bleu-nuit-clair);
+  border-left: 4px solid var(--terracotta);
+  border-radius: 14px;
+}
+.preconsult > div { flex: 1 1 320px; min-width: 0; }
+.preconsult h3 { margin: 0 0 0.4rem; color: var(--terracotta-fonce); }
+.preconsult p { margin: 0; }
+.preconsult .btn { flex: 0 0 auto; }
+@media (max-width: 600px) {
+  .preconsult .btn { width: 100%; text-align: center; }
+}
