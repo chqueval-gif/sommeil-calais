@@ -1280,6 +1280,9 @@ h3 {
 .preconsult h3 { margin: 0 0 0.4rem; color: var(--terracotta-fonce); }
 .preconsult p { margin: 0; }
 .preconsult .btn { flex: 0 0 auto; }
+.preconsult .preconsult-choix { margin-top: 0.7rem; font-weight: 600; }
+.preconsult-liste { margin: 0.35rem 0 0; padding-left: 1.2rem; }
+.preconsult-liste li { margin: 0.15rem 0; }
 @media (max-width: 600px) {
   .preconsult .btn { width: 100%; text-align: center; }
 }
